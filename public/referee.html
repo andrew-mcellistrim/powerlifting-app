@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Referee</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      height: 95vh;
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: white;
+    }
+
+    h2 {
+      text-align: center;
+      margin: 10px 0;
+    }
+
+    /* Position select buttons */
+    .ref-select {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px;
+    }
+
+    .ref-select button {
+      flex: 1;
+      font-size: 20px;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: #444;
+      color: white;
+    }
+
+    .ref-select button.active {
+      background: #777;
+    }
+
+    /* Decision buttons */
+    .buttons {
+      flex: 1;
+      display: grid;
+      grid-template-rows: repeat(4, 1fr);
+      gap: 15px;
+      padding: 20px;
+    }
+
+    button.decision {
+      font-size: 28px;
+      border: none;
+      border-radius: 16px;
+      color: white;
+      width: 100%;
+      height: 100%;
+    }
+
+    .white {
+      background: #ddd;
+      color: black;
+    }
+
+    .red {
+      background: #e74c3c;
+    }
+
+    .yellow {
+      background: #f1c40f;
+      color: black;
+    }
+
+    .blue {
+      background: #3498db;
+    }
+
+    /* Selected highlight */
+    button.selected {
+      outline: 6px solid #2ecc71;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+
+<body>
+  <h2>Referee Panel</h2>
+
+  <!-- Position select -->
+  <div class="ref-select">
+    <button id="leftBtn" onclick="setPosition('left')">Left</button>
+    <button id="rightBtn" onclick="setPosition('right')">Right</button>
+  </div>
+
+  <!-- Decision buttons -->
+  <div class="buttons">
+    <button id="whiteBtn" class="decision white" onclick="sendDecision('white')">✅ Good Lift</button>
+    <button id="redBtn" class="decision red" onclick="sendDecision('red')">❌ Fail - Red</button>
+    <button id="yellowBtn" class="decision yellow" onclick="sendDecision('yellow')">❌ Fail - Yellow</button>
+    <button id="blueBtn" class="decision blue" onclick="sendDecision('blue')">❌ Fail - Blue</button>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let position = null;
+    let chosen = [];
+
+    function setPosition(pos) {
+      position = pos;
+      document.getElementById("leftBtn").classList.remove("active");
+      document.getElementById("rightBtn").classList.remove("active");
+      document.getElementById(pos + "Btn").classList.add("active");
+    }
+
+    function sendDecision(decision) {
+      if (!position) {
+        alert("Please choose Left or Right first.");
+        return;
+      }
+      if (chosen.includes(decision)) {
+        chosen = chosen.filter(d => d !== decision);
+        socket.emit("decision-undo", { ref: position, decision });
+        document.getElementById(decision + "Btn").classList.remove("selected");
+      } else {
+        if (decision === "white") {
+          chosen.forEach(d => document.getElementById(d + "Btn").classList.remove("selected"));
+          chosen = ["white"];
+        } else {
+          chosen = chosen.filter(d => d !== "white");
+          document.getElementById("whiteBtn").classList.remove("selected");
+          chosen.push(decision);
+        }
+        socket.emit("decision", { ref: position, decision });
+        document.getElementById(decision + "Btn").classList.add("selected");
+      }
+    }
+
+    socket.on("reset-decisions", () => {
+      chosen = [];
+      ["white", "red", "yellow", "blue"].forEach(d => {
+        const btn = document.getElementById(d + "Btn");
+        if (btn) btn.classList.remove("selected");
+      });
+    });
+  </script>
+</body>
+
+</html>

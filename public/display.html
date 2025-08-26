@@ -1,0 +1,199 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Display</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: black;
+      color: white;
+      font-family: Arial, sans-serif;
+      overflow: hidden; /* Hide parts that go off screen */
+    }
+    .lights {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start; /* Align to top */
+      gap: 8vw;
+      padding-top: 5vh; /* 5% padding from top */
+      position: relative;
+    }
+    .light-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+    .circle {
+      width: 33vh;
+      height: 33vh;
+      border-radius: 50%;
+      border: 1.3vh solid grey;
+      background: transparent;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      z-index: 2; /* Keep circles above boxes */
+    }
+    .green-dot {
+      width: 8vh;
+      height: 8vh;
+      border-radius: 50%;
+      background: #2ecc71;
+      position: absolute;
+    }
+    .box-stack {
+      margin-top: 2vh; /* Space below circle */
+      display: flex;
+      flex-direction: column;
+      gap: 1vh;
+      align-items: center;
+      position: relative;
+      z-index: 1; /* Keep boxes below circles */
+    }
+    .color-box {
+      width: 16vh;
+      height: 8vh;
+    }
+    .timer {
+      flex: 0.3;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 33vh;
+      position: relative;
+      z-index: 3; /* Keep timer on top */
+    }
+  </style>
+</head>
+<body>
+  <div class="lights" id="lights">
+    <div class="light-wrapper">
+      <div class="circle" id="left-circle"></div>
+      <div class="box-stack" id="left-boxes"></div>
+    </div>
+    <div class="light-wrapper">
+      <div class="circle" id="center-circle"></div>
+      <div class="box-stack" id="center-boxes"></div>
+    </div>
+    <div class="light-wrapper">
+      <div class="circle" id="right-circle"></div>
+      <div class="box-stack" id="right-boxes"></div>
+    </div>
+  </div>
+  <div class="timer" id="timer">1:00</div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const timerDiv = document.getElementById("timer");
+
+    // Each ref can have multiple colours (array)
+    let decisions = { left: [], center: [], right: [] };
+    let submitted = { left: false, center: false, right: false };
+    let clockPaused = false;
+
+    // --- Timer handling from server ---
+    socket.on('timer', (time) => {
+      if (!clockPaused) {
+        timerDiv.textContent = time;
+      }
+    });
+
+    socket.on('reset-clock', () => {
+      decisions = { left: [], center: [], right: [] };
+      submitted = { left: false, center: false, right: false };
+      clockPaused = false;
+      resetCircles();
+      timerDiv.textContent = "1:00";
+    });
+
+    // Add this new handler
+    socket.on('reset-decisions', () => {
+      decisions = { left: [], center: [], right: [] };
+      submitted = { left: false, center: false, right: false };
+      resetCircles();
+    });
+
+    // --- Decision from a referee ---
+    socket.on('decision', ({ ref, decisions: refDecisions }) => {
+      submitted[ref] = refDecisions.length > 0;
+      decisions[ref] = refDecisions;
+
+      // Pause clock once any ref submits
+      if (!clockPaused && submitted[ref]) {
+        clockPaused = true;
+      }
+
+      if (!allSubmitted()) {
+        showLoadingState();
+      } else {
+        showFinal();
+      }
+    });
+
+    // --- Reset visuals ---
+    function resetCircles() {
+      ["left","center","right"].forEach(side => {
+        document.getElementById(side+"-circle").style.background = "transparent";
+        document.getElementById(side+"-circle").innerHTML = "";
+        document.getElementById(side+"-boxes").innerHTML = "";
+      });
+    }
+
+    // --- Show green dot if submitted ---
+    function showLoadingState() {
+      ["left","center","right"].forEach(side => {
+        const circle = document.getElementById(side+"-circle");
+        circle.style.background = "transparent";
+        circle.innerHTML = "";
+        document.getElementById(side+"-boxes").innerHTML = "";
+        if (submitted[side]) {
+          const dot = document.createElement("div");
+          dot.className = "green-dot";
+          circle.appendChild(dot);
+        }
+      });
+    }
+
+    // --- Show final decisions ---
+    function showFinal() {
+      ["left","center","right"].forEach(side => {
+        const circle = document.getElementById(side+"-circle");
+        const boxStack = document.getElementById(side+"-boxes");
+        circle.innerHTML = "";
+        boxStack.innerHTML = "";
+
+        if (decisions[side].includes("white")) {
+          // White = good lift
+          circle.style.background = "white";
+        } else if (decisions[side].length > 0) {
+          // Any fail → big red
+          circle.style.background = "red";
+          // Stack fail boxes underneath
+          decisions[side].forEach(color => {
+            const box = document.createElement("div");
+            box.className = "color-box";
+            box.style.background = color;
+            boxStack.appendChild(box);
+          });
+        } else {
+          circle.style.background = "transparent";
+        }
+      });
+    }
+
+    function allSubmitted() {
+      return submitted.left && submitted.center && submitted.right;
+    }
+  </script>
+</body>
+</html>

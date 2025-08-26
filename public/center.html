@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Centre Referee</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      height: 95vh;
+      /* fill most of the screen */
+      background: #111;
+      font-family: Arial, sans-serif;
+      color: white;
+    }
+
+    h1 {
+      margin: 10px 0;
+      font-size: 4vh;
+    }
+
+    .row {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      width: 95%;
+      padding: 5px;
+      /* padding around buttons */
+    }
+
+    .row.half>button {
+      flex: 1;
+    }
+
+    button {
+      width: 100%;
+      height: 100%;
+      border: none;
+      border-radius: 12px;
+      font-size: 4.5vh;
+      color: white;
+    }
+
+    /* Colour schemes */
+    .white {
+      background: #ddd;
+      color: black;
+    }
+
+    .red {
+      background: #e74c3c;
+    }
+
+    .yellow {
+      background: #f1c40f;
+      color: black;
+    }
+
+    .blue {
+      background: #3498db;
+    }
+
+    .control {
+      background: #444;
+    }
+
+    /* Selected highlight */
+    button.selected {
+      outline: 6px solid #2ecc71;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Heading -->
+  <h1>Centre Referee</h1>
+
+  <!-- Clock control buttons -->
+  <div class="row half">
+    <button class="control" onclick="startClock()">▶ Start</button>
+    <button class="control" onclick="resetClock()">⟳ Reset</button>
+  </div>
+
+  <!-- Decision buttons -->
+  <div class="row"><button class="white" onclick="sendDecision('white')">✅ Good Lift</button></div>
+  <div class="row"><button class="red" onclick="sendDecision('red')">❌ Red</button></div>
+  <div class="row"><button class="yellow" onclick="sendDecision('yellow')">❌ Yellow</button></div>
+  <div class="row"><button class="blue" onclick="sendDecision('blue')">❌ Blue</button></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let chosen = [];
+
+    function startClock() { socket.emit("start-clock"); }
+
+    function resetClock() {
+      socket.emit("reset-clock");
+      chosen = [];
+      ["white", "red", "yellow", "blue"].forEach(d => {
+        const btn = document.querySelector(`.${d}`); // Use class selector instead
+        if (btn) btn.classList.remove("selected");
+      });
+    }
+
+    function sendDecision(decision) {
+      if (chosen.includes(decision)) {
+        chosen = chosen.filter(d => d !== decision);
+        socket.emit("decision-undo", { ref: "center", decision });
+        document.querySelector(`.${decision}`).classList.remove("selected");
+      } else {
+        if (decision === "white") {
+          chosen.forEach(d => document.querySelector(`.${d}`).classList.remove("selected"));
+          chosen = ["white"];
+        } else {
+          chosen = chosen.filter(d => d !== "white");
+          document.querySelector(".white").classList.remove("selected");
+          chosen.push(decision);
+        }
+        socket.emit("decision", { ref: "center", decision });
+        document.querySelector(`.${decision}`).classList.add("selected");
+      }
+    }
+
+    // Reset handler
+    socket.on("reset-decisions", () => {
+      chosen = [];
+      ["white", "red", "yellow", "blue"].forEach(d => {
+        const btn = document.querySelector(`.${d}`);
+        if (btn) btn.classList.remove("selected");
+      });
+    });
+  </script>
+</body>
+
+</html>
