@@ -1,10 +1,13 @@
 # Powerlifting Referee System
 
 ## Setup
-1. Install [Node.js](https://nodejs.org/). use the .zip file
-2. Extract this folder.
-3. Run `npm install`.
-4. Run `npm start`.
+
+1. Install [VS Code](https://code.visualstudio.com/download) or IDE of choice 
+2. Install [Node.js](https://nodejs.org/). use the .zip file
+3. Extract this folder to your local machine.
+4. From a VS code terminal:
+  5. Run `npm install`.
+  6. Run `npm start`.
 
 ## Usage
 - **Display**: `/display.html` (big screen/projector)
